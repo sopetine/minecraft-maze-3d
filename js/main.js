@@ -150,7 +150,7 @@ function loadLevel(index) {
     const g = createCoin();
     const [x, z] = cellCenterWorld(...roomCell(r, c));
     g.position.set(x, 1.7, z);
-    g.userData = { r, c, x, z, spinPhase: Math.random() * 6 };
+    Object.assign(g.userData, { r, c, x, z, spinPhase: Math.random() * 6 });
     scene.add(g);
     coins.push(g);
   }
@@ -289,8 +289,7 @@ function updateCoins(dt, t) {
   const eye = camera.position;
   for (const c of coins) {
     if (c.userData.collected) continue;
-    c.userData.spin += dt * 4;
-    c.userData.spin.rotation.y = c.userData.spinPhase + c.userData.spin;
+    c.userData.spin.rotation.y = c.userData.spinPhase + t * 4;
     c.position.y = 1.7 + Math.sin(t * 2 + c.userData.spinPhase) * 0.12;
     const dx = eye.x - c.userData.x, dy = eye.y - c.position.y, dz = eye.z - c.userData.z;
     if (dx * dx + dy * dy + dz * dz < 1.3 * 1.3) {
@@ -438,7 +437,10 @@ function enterPlay() {
   hideAll();
   hud.classList.remove('hidden');
   setMode('playing');
-  try { canvas.requestPointerLock(); } catch (e) { /* mobile: no pointer lock */ }
+  try {
+    const p = canvas.requestPointerLock();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch (e) { /* mobile / headless: no pointer lock */ }
 }
 
 function startGame() { enterPlay(); }
@@ -637,7 +639,9 @@ function animate() {
 }
 
 // ----- Boot -----
-loadLevel(0);
-setMode('menu');
+const startLevel = parseInt(new URLSearchParams(location.search).get('level') || '0', 10) || 0;
+loadLevel(Math.min(startLevel, LEVELS.length - 1));
+if (location.search.includes('play')) enterPlay();
+else setMode('menu');
 document.body.setAttribute('data-ready', '1');
 if (!location.search.includes('static')) animate();
