@@ -74,17 +74,13 @@ const clock = new THREE.Clock();
 let orbitAngle = 0;
 
 function cellCenterWorld(gx, gz) { return [gx + 0.5 - OX, gz + 0.5 - OZ]; }
-function isSolid(x, y, z) {
-  if (y < 0) return true;
-  const gx = Math.floor(x), gy = Math.floor(y), gz = Math.floor(z);
-  return solid.has(gx + ',' + gy + ',' + gz);
-}
 function aabbBlocked(minX, minY, minZ, maxX, maxY, maxZ) {
-  const x0 = Math.floor(minX), x1 = Math.floor(maxX - 1e-6);
+  // convert world-space AABB into block coordinates, then test solid cells
+  const x0 = Math.floor(minX + OX), x1 = Math.floor(maxX + OX - 1e-6);
   const y0 = Math.floor(minY), y1 = Math.floor(maxY - 1e-6);
-  const z0 = Math.floor(minZ), z1 = Math.floor(maxZ - 1e-6);
-  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++)
-    if (isSolid(x, y, z)) return true;
+  const z0 = Math.floor(minZ + OZ), z1 = Math.floor(maxZ + OZ - 1e-6);
+  for (let bx = x0; bx <= x1; bx++) for (let by = y0; by <= y1; by++) for (let bz = z0; bz <= z1; bz++)
+    if (solid.has(bx + ',' + by + ',' + bz)) return true;
   return false;
 }
 
@@ -133,6 +129,7 @@ function loadLevel(index) {
   for (const [r, c] of coinRooms) avoid.add(r + ':' + c);
   world = buildWorld(theme, maze, avoid);
   solid = world.solid;
+  world.group.position.set(-OX, 0, -OZ); // center the block mesh to match world coords
   scene.add(world.group);
 
   // sky
@@ -587,6 +584,9 @@ const maxFrames = new URLSearchParams(location.search).get('frames');
 function animate() {
   if (maxFrames !== null && frameCount >= +maxFrames) {
     document.body.setAttribute('data-rendered', '1');
+    document.body.setAttribute('data-px', player.x.toFixed(2));
+    document.body.setAttribute('data-py', player.y.toFixed(2));
+    document.body.setAttribute('data-pz', player.z.toFixed(2));
     return;
   }
   frameCount++;
