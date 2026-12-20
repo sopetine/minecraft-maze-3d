@@ -433,21 +433,22 @@ function setMode(mode) {
   else if (mode === 'victory') show('victory');
 }
 
-function startGame() {
+function enterPlay() {
   sfx.init();
   hideAll();
   hud.classList.remove('hidden');
-  canvas.requestPointerLock();
+  setMode('playing');
+  try { canvas.requestPointerLock(); } catch (e) { /* mobile: no pointer lock */ }
 }
+
+function startGame() { enterPlay(); }
 
 function nextLevel() {
   state.totalTime += state.levelTime;
   if (state.level + 1 < LEVELS.length) {
     state.level++;
     loadLevel(state.level);
-    hideAll();
-    hud.classList.remove('hidden');
-    canvas.requestPointerLock();
+    enterPlay();
   } else {
     document.getElementById('victory-time').textContent = fmt(state.totalTime + state.levelTime);
     setMode('victory');
@@ -485,12 +486,14 @@ document.addEventListener('mousemove', (e) => {
   }
 });
 
+let pointerLocked = false;
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) {
-    if (state.mode === 'menu' || state.mode === 'complete') setMode('playing');
-    else if (state.mode === 'paused') setMode('playing');
+    pointerLocked = true;
+    if (state.mode === 'menu' || state.mode === 'complete' || state.mode === 'paused') setMode('playing');
   } else {
-    if (state.mode === 'playing') setMode('paused');
+    if (pointerLocked && state.mode === 'playing') setMode('paused');
+    pointerLocked = false;
   }
 });
 
