@@ -41,13 +41,33 @@ function meshCells(cells, tileFn, atlasTex) {
   return g;
 }
 
-// Columns placed in dead-end rooms (fit in 1-wide corridors).
-const DECOR_COLUMNS = {
-  oak:    [T.OAK_LOG, T.OAK_LOG, T.LEAVES, T.LEAVES],
-  cactus: [T.CACTUS_SIDE, T.CACTUS_SIDE, T.CACTUS_TOP],
-  spruce: [T.SPRUCE_LOG, T.SPRUCE_LOG, T.SPRUCE_LEAVES, T.SPRUCE_LEAVES, T.SPRUCE_LEAVES],
-  nether: [T.NETHERRACK, T.NETHERRACK, T.GLOWSTONE],
-  chorus: [T.PURPUR, T.PURPUR, T.PURPUR],
+// Decorations placed in dead-end rooms (2x2 area at (bx,bz)..(bx+1,bz+1)).
+// Each builder returns cells as [x, y, z, tile].
+const DECOR = {
+  oak: (bx, bz) => [
+    [bx, 1, bz, T.OAK_LOG], [bx, 2, bz, T.OAK_LOG], [bx, 3, bz, T.OAK_LOG],
+    [bx, 4, bz, T.LEAVES], [bx + 1, 4, bz, T.LEAVES], [bx, 4, bz + 1, T.LEAVES], [bx + 1, 4, bz + 1, T.LEAVES],
+    [bx, 5, bz, T.LEAVES], [bx + 1, 5, bz, T.LEAVES], [bx, 5, bz + 1, T.LEAVES], [bx + 1, 5, bz + 1, T.LEAVES],
+    [bx, 6, bz, T.LEAVES],
+  ],
+  cactus: (bx, bz) => [
+    [bx, 1, bz, T.CACTUS_SIDE], [bx, 2, bz, T.CACTUS_SIDE], [bx, 3, bz, T.CACTUS_TOP],
+    [bx + 1, 1, bz + 1, T.CACTUS_SIDE], [bx + 1, 2, bz + 1, T.CACTUS_SIDE], [bx + 1, 3, bz + 1, T.CACTUS_TOP],
+  ],
+  spruce: (bx, bz) => [
+    [bx, 1, bz, T.SPRUCE_LOG], [bx, 2, bz, T.SPRUCE_LOG], [bx, 3, bz, T.SPRUCE_LOG], [bx, 4, bz, T.SPRUCE_LOG],
+    [bx, 5, bz, T.SPRUCE_LEAVES], [bx + 1, 5, bz, T.SPRUCE_LEAVES], [bx, 5, bz + 1, T.SPRUCE_LEAVES], [bx + 1, 5, bz + 1, T.SPRUCE_LEAVES],
+    [bx, 6, bz, T.SPRUCE_LEAVES], [bx + 1, 6, bz, T.SPRUCE_LEAVES], [bx, 6, bz + 1, T.SPRUCE_LEAVES], [bx + 1, 6, bz + 1, T.SPRUCE_LEAVES],
+    [bx, 7, bz, T.SPRUCE_LEAVES],
+  ],
+  nether: (bx, bz) => [
+    [bx, 1, bz, T.NETHERRACK], [bx, 2, bz, T.NETHERRACK], [bx, 3, bz, T.GLOWSTONE],
+    [bx + 1, 1, bz + 1, T.NETHERRACK], [bx + 1, 2, bz + 1, T.NETHERRACK], [bx + 1, 3, bz + 1, T.GLOWSTONE],
+  ],
+  chorus: (bx, bz) => [
+    [bx, 1, bz, T.PURPUR], [bx, 2, bz, T.PURPUR], [bx, 3, bz, T.PURPUR],
+    [bx + 1, 1, bz + 1, T.PURPUR], [bx + 1, 2, bz + 1, T.END_STONE],
+  ],
 };
 
 export function buildWorld(theme, maze, avoidRooms) {
@@ -73,19 +93,18 @@ export function buildWorld(theme, maze, avoidRooms) {
     if (roomNeighbors(maze, r, c).length === 1) deadEnds.push([r, c]);
   }
   let placed = 0;
-  const decorBudget = Math.min(deadEnds.length, Math.floor(deadEnds.length * 0.55));
-  const col = DECOR_COLUMNS[theme.decor] || DECOR_COLUMNS.oak;
+  const decorBudget = Math.min(deadEnds.length, Math.floor(deadEnds.length * 0.6));
+  const builder = DECOR[theme.decor] || DECOR.oak;
   for (const [r, c] of deadEnds) {
     if (placed >= decorBudget) break;
     const rk = r + ':' + c;
     if (avoidRooms.has(rk)) continue;
-    const [cx, cz] = roomCell(r, c);
-    // quick hash gate so it isn't every dead-end
-    if (hash2(cx, cz) % 100 < 45) continue;
-    for (let i = 0; i < col.length; i++) {
-      const y = 1 + i;
-      const k = cx + ',' + y + ',' + cz;
-      decMap.set(k, col[i]);
+    const [bx, bz] = roomCell(r, c);
+    // hash gate so it isn't every dead-end
+    if (hash2(bx, bz) % 100 < 40) continue;
+    for (const [x, y, z, tile] of builder(bx, bz)) {
+      const k = x + ',' + y + ',' + z;
+      decMap.set(k, tile);
       solid.add(k);
     }
     decorRooms.add(rk);

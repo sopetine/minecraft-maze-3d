@@ -27,17 +27,26 @@
     <div class="hud-top">
       <div class="hud-panel" id="level">Уровень 1</div>
       <div class="hud-panel coin-panel">
-        <span class="coin-icon"></span><span id="coins">0 / 0</span>
+        <span class="coin-icon"></span>
+        <div class="coin-info">
+          <span id="coins">0 / 0</span>
+          <div class="coin-bar-wrap"><div class="coin-bar" id="coin-bar"></div></div>
+        </div>
       </div>
     </div>
     <div class="hud-top-right">
       <button id="mute-btn" class="hud-panel" title="Звук">🔊</button>
       <div class="hud-panel" id="time">0:00</div>
     </div>
-    <canvas id="minimap" width="200" height="200"></canvas>
+    <div id="compass">
+      <div id="compass-arrow"></div>
+      <div id="compass-label">—</div>
+    </div>
+    <canvas id="minimap" width="240" height="240"></canvas>
     <div id="crosshair"></div>
     <div id="hint" class="hint">Собери все монеты, чтобы открыть выход</div>
   </div>
+  <div id="toast" class="hidden"></div>
 
   <!-- Touch controls -->
   <div id="look-area"></div>

@@ -97,24 +97,47 @@ export function createCharacter(skinIndex) {
   return root;
 }
 
-// ---------- Coin ----------
+// ---------- Coin (money) ----------
+function makeCoinTexture() {
+  const s = 64;
+  const c = document.createElement('canvas');
+  c.width = s; c.height = s;
+  const g = c.getContext('2d');
+  // gold disc
+  g.beginPath(); g.arc(32, 32, 30, 0, 7);
+  g.fillStyle = '#f2b31c'; g.fill();
+  // inner shine
+  g.beginPath(); g.arc(27, 25, 22, 0, 7);
+  g.fillStyle = '#ffd54a'; g.fill();
+  // rim
+  g.lineWidth = 5; g.strokeStyle = '#c98a12';
+  g.beginPath(); g.arc(32, 32, 27, 0, 7); g.stroke();
+  // dollar / money symbol
+  g.fillStyle = '#9a6406';
+  g.font = 'bold 34px "Arial Black", Arial, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('$', 32, 34);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export function createCoin() {
   const group = new THREE.Group();
-  const spin = new THREE.Group();
-  group.add(spin);
-  const geo = new THREE.CylinderGeometry(0.34, 0.34, 0.07, 26);
-  geo.rotateX(Math.PI / 2); // flat face toward +Z
-  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd24a'), toneMapped: false });
-  const coin = new THREE.Mesh(geo, mat);
-  coin.material.color.multiplyScalar(1.8);
-  spin.add(coin);
-  // inner emblem (brighter core)
-  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 22), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff3b0'), toneMapped: false }));
-  inner.geometry.rotateX(Math.PI / 2);
-  inner.material.color.multiplyScalar(2.4);
-  spin.add(inner);
-  group.userData.spin = spin;
-  group.userData.coinMat = mat;
+  const coin = new THREE.Mesh(
+    new THREE.CircleGeometry(0.46, 36),
+    new THREE.MeshBasicMaterial({ map: makeCoinTexture(), toneMapped: false, side: THREE.DoubleSide })
+  );
+  const halo = new THREE.Mesh(
+    new THREE.CircleGeometry(0.66, 36),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc93a').multiplyScalar(2.0), transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })
+  );
+  halo.position.z = -0.03;
+  group.add(halo);
+  group.add(coin);
+  group.userData.coin = coin;
+  group.userData.coinMat = coin.material;
   return group;
 }
 

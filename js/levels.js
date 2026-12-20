@@ -5,7 +5,7 @@ export const THEMES = {
   grass: {
     name: 'Зелёные луга',
     floor: T.GRASS_TOP, floorAlt: T.DIRT, wall: T.GRASS_SIDE, cap: T.STONE_BRICKS,
-    skyTop: '#5aa7ff', skyHorizon: '#cfe9ff', fog: '#cfe6ff', fogFar: 120,
+    skyTop: '#5aa7ff', skyHorizon: '#cfe9ff', fog: '#cfe6ff', fogFar: 150,
     hemiSky: '#bfe3ff', hemiGround: '#5a7a3a', hemiInt: 0.8,
     sun: '#fff2d0', sunInt: 1.25, sunPos: [60, 90, 30],
     particle: 'pollen', particleColor: '#fff3b0',
@@ -14,7 +14,7 @@ export const THEMES = {
   desert: {
     name: 'Пустыня',
     floor: T.SAND, floorAlt: T.SANDSTONE, wall: T.SANDSTONE, cap: T.SAND,
-    skyTop: '#7ec8ff', skyHorizon: '#ffe9b8', fog: '#f4dfae', fogFar: 130,
+    skyTop: '#7ec8ff', skyHorizon: '#ffe9b8', fog: '#f4dfae', fogFar: 160,
     hemiSky: '#ffe9b8', hemiGround: '#c9a86a', hemiInt: 0.85,
     sun: '#fff0c0', sunInt: 1.4, sunPos: [40, 80, 60],
     particle: 'dust', particleColor: '#f0d8a0',
@@ -23,7 +23,7 @@ export const THEMES = {
   winter: {
     name: 'Снежная долина',
     floor: T.SNOW, floorAlt: T.SNOW_BRICK, wall: T.SNOW_SIDE, cap: T.SNOW,
-    skyTop: '#8fc1ff', skyHorizon: '#eaf4ff', fog: '#e6f1ff', fogFar: 110,
+    skyTop: '#8fc1ff', skyHorizon: '#eaf4ff', fog: '#e6f1ff', fogFar: 140,
     hemiSky: '#eaf4ff', hemiGround: '#8a9ab0', hemiInt: 0.8,
     sun: '#ffffff', sunInt: 1.15, sunPos: [50, 70, -40],
     particle: 'snow', particleColor: '#ffffff',
@@ -32,7 +32,7 @@ export const THEMES = {
   nether: {
     name: 'Незер',
     floor: T.NETHERRACK, floorAlt: T.SOUL_SAND, wall: T.NETHER_BRICK, cap: T.GLOWSTONE,
-    skyTop: '#2a0505', skyHorizon: '#5a1410', fog: '#3a0a0a', fogFar: 80,
+    skyTop: '#2a0505', skyHorizon: '#5a1410', fog: '#3a0a0a', fogFar: 110,
     hemiSky: '#6a2a18', hemiGround: '#2a0808', hemiInt: 0.55,
     sun: '#ff8a4a', sunInt: 0.9, sunPos: [0, 30, 60],
     particle: 'embers', particleColor: '#ff8a3a',
@@ -41,7 +41,7 @@ export const THEMES = {
   end: {
     name: 'Энд',
     floor: T.END_STONE, floorAlt: T.PURPUR, wall: T.END_STONE, cap: T.PURPUR,
-    skyTop: '#0a0614', skyHorizon: '#2a1a4a', fog: '#140a2a', fogFar: 100,
+    skyTop: '#0a0614', skyHorizon: '#2a1a4a', fog: '#140a2a', fogFar: 130,
     hemiSky: '#4a3a6a', hemiGround: '#1a1030', hemiInt: 0.6,
     sun: '#c9a6ff', sunInt: 0.8, sunPos: [0, 50, -60],
     particle: 'spores', particleColor: '#d0a6ff',

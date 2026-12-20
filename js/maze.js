@@ -2,8 +2,11 @@
 // are MANY routes through the maze (good for coin collecting), not just one path.
 import { mulberry32 } from './util.js';
 
-// Rooms are addressed by (r, c). Block grid is 2*C+1 by 2*R+1 with
-// rooms at odd coordinates and wall segments at even coordinates.
+// Rooms are addressed by (r, c). Corridors are 2 blocks wide with 1-block walls,
+// so the block grid is (3*C+1) by (3*R+1). Each room is a 2x2 open area.
+export const STEP = 3;   // distance between adjacent room centers (blocks)
+const CORRIDOR = 2;      // corridor width in blocks
+
 function edgeKey(r, c, nr, nc) {
   const a = r * 10000 + c;
   const b = nr * 10000 + nc;
@@ -50,20 +53,24 @@ export function generateMaze(R, C, seed, braid = 0.18) {
     opened++;
   }
 
-  // Build block grid
-  const W = 2 * C + 1, H = 2 * R + 1;
+  // Build block grid (2-wide corridors)
+  const W = CORRIDOR * C + (C + 1), H = CORRIDOR * R + (R + 1); // 3C+1, 3R+1
   const grid = new Uint8Array(W * H).fill(1); // 1 = wall
-  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) grid[(2 * r + 1) * W + (2 * c + 1)] = 0;
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++)
+    for (let dz = 0; dz < CORRIDOR; dz++) for (let dx = 0; dx < CORRIDOR; dx++)
+      grid[(STEP * r + 1 + dz) * W + (STEP * c + 1 + dx)] = 0;
   for (let r = 0; r < R; r++) for (let c = 0; c < C - 1; c++)
-    if (passages.has(edgeKey(r, c, r, c + 1))) grid[(2 * r + 1) * W + (2 * c + 2)] = 0;
+    if (passages.has(edgeKey(r, c, r, c + 1)))
+      for (let dz = 0; dz < CORRIDOR; dz++) grid[(STEP * r + 1 + dz) * W + (STEP * c + 3)] = 0;
   for (let r = 0; r < R - 1; r++) for (let c = 0; c < C; c++)
-    if (passages.has(edgeKey(r, c, r + 1, c))) grid[(2 * r + 2) * W + (2 * c + 1)] = 0;
+    if (passages.has(edgeKey(r, c, r + 1, c)))
+      for (let dx = 0; dx < CORRIDOR; dx++) grid[(STEP * r + 3) * W + (STEP * c + 1 + dx)] = 0;
 
   return { R, C, passages, grid, W, H, seed };
 }
 
-// Room (r,c) -> block cell [x, z] (open floor)
-export function roomCell(r, c) { return [2 * c + 1, 2 * r + 1]; }
+// Room (r,c) -> block cell [x, z] (top-left corner of its 2x2 open area)
+export function roomCell(r, c) { return [STEP * c + 1, STEP * r + 1]; }
 
 // Adjacent open rooms of room (r,c)
 export function roomNeighbors(maze, r, c) {

@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeAtlas } from './textures.js';
-import { generateMaze, roomNeighbors, roomCell } from './maze.js';
+import { generateMaze, roomNeighbors, roomCell, STEP } from './maze.js';
 import { LEVELS, THEMES } from './levels.js';
 import { buildWorld, buildSky, setAtlasTexture } from './world.js';
 import { createCharacter, createCoin, createPortal, ParticleSystem } from './entities.js';
@@ -26,7 +26,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 900);
+const camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.1, 900);
 camera.rotation.order = 'YXZ';
 
 // Post-processing
@@ -68,7 +68,8 @@ let coins = [], npcs = [], portal = null, portalUnlocked = false;
 let burst = null, amb = null, swirl = null;
 
 // Player
-const player = { x: 0, y: 1, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, onGround: true, bobPhase: 0, fov: 72 };
+const player = { x: 0, y: 1, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, onGround: true, bobPhase: 0, fov: 80 };
+let firstLoad = true;
 
 const clock = new THREE.Clock();
 let orbitAngle = 0;
@@ -184,11 +185,18 @@ function loadLevel(index) {
   // player spawn at room (0,0), facing maze center
   const [sx, sz] = cellCenterWorld(...roomCell(0, 0));
   player.x = sx; player.y = 1; player.z = sz; player.vx = 0; player.vz = 0; player.vy = 0; player.onGround = true;
-  player.yaw = Math.atan2(-sx, -sz); // face toward center
+  const spawnNbs = roomNeighbors(maze, 0, 0);
+  if (spawnNbs.length) {
+    const [nr, nc] = spawnNbs[0];
+    player.yaw = Math.atan2(-nc, -nr); // face down the first open corridor
+  } else {
+    player.yaw = Math.atan2(-sx, -sz);
+  }
   player.pitch = 0;
 
   state.levelTime = 0;
   updateHUD();
+  if (!firstLoad) showToast('Уровень ' + (index + 1) + ' — ' + theme.name);
 }
 
 // ----- Player movement -----
@@ -211,16 +219,16 @@ function movePlayer(dt) {
   // horizontal collision (X then Z)
   let nx = player.x + player.vx * dt;
   if (aabbBlocked(nx - HALF, player.y, player.z - HALF, nx + HALF, player.y + HEIGHT, player.z + HALF)) {
-    if (player.vx > 0) nx = Math.floor(nx + HALF) - HALF - 1e-4;
-    else nx = Math.floor(nx - HALF) + 1 + HALF + 1e-4;
+    if (player.vx > 0) { const bx = Math.floor(nx + HALF + OX); nx = (bx - OX) - HALF - 1e-4; }
+    else { const bx = Math.floor(nx - HALF + OX); nx = (bx + 1 - OX) + HALF + 1e-4; }
     player.vx = 0;
   }
   player.x = nx;
 
   let nz = player.z + player.vz * dt;
   if (aabbBlocked(player.x - HALF, player.y, nz - HALF, player.x + HALF, player.y + HEIGHT, nz + HALF)) {
-    if (player.vz > 0) nz = Math.floor(nz + HALF) - HALF - 1e-4;
-    else nz = Math.floor(nz - HALF) + 1 + HALF + 1e-4;
+    if (player.vz > 0) { const bz = Math.floor(nz + HALF + OZ); nz = (bz - OZ) - HALF - 1e-4; }
+    else { const bz = Math.floor(nz - HALF + OZ); nz = (bz + 1 - OZ) + HALF + 1e-4; }
     player.vz = 0;
   }
   player.z = nz;
@@ -248,7 +256,7 @@ function movePlayer(dt) {
   camera.rotation.x = player.pitch;
 
   // sprint FOV
-  const targetFov = input.sprint && hSpeed > 2 ? 80 : 72;
+  const targetFov = input.sprint && hSpeed > 2 ? 90 : 80;
   player.fov += (targetFov - player.fov) * Math.min(1, 8 * dt);
   if (Math.abs(camera.fov - player.fov) > 0.05) { camera.fov = player.fov; camera.updateProjectionMatrix(); }
 }
@@ -256,7 +264,7 @@ function movePlayer(dt) {
 // ----- NPC update -----
 function updateNPCs(dt, t) {
   for (const npc of npcs) {
-    npc.progress += npc.speed * dt / 2;
+    npc.progress += npc.speed * dt / STEP;
     if (npc.progress >= 1) {
       npc.pr = npc.r; npc.pc = npc.c;
       npc.r = npc.nr; npc.c = npc.nc;
@@ -286,7 +294,9 @@ function updateCoins(dt, t) {
   const eye = camera.position;
   for (const c of coins) {
     if (c.userData.collected) continue;
-    c.userData.spin.rotation.y = c.userData.spinPhase + t * 4;
+    // billboard: always face the camera, then gentle rock
+    c.quaternion.copy(camera.quaternion);
+    c.userData.coin.rotation.z = Math.sin(t * 1.6 + c.userData.spinPhase) * 0.18;
     c.position.y = 1.7 + Math.sin(t * 2 + c.userData.spinPhase) * 0.12;
     const dx = eye.x - c.userData.x, dy = eye.y - c.position.y, dz = eye.z - c.userData.z;
     if (dx * dx + dy * dy + dz * dz < 1.3 * 1.3) {
@@ -345,7 +355,7 @@ function updateSwirl(dt, t) {
 // ----- Orbit camera (menu/complete/victory) -----
 function updateOrbit(dt) {
   orbitAngle += dt * 0.14;
-  if (camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix(); }
+  if (camera.fov !== 80) { camera.fov = 80; camera.updateProjectionMatrix(); }
   const rad = Math.max(maze.W, maze.H) * 0.62 + 6;
   const h = Math.max(maze.W, maze.H) * 0.8 + 5;
   camera.position.set(Math.cos(orbitAngle) * rad, h, Math.sin(orbitAngle) * rad);
@@ -355,47 +365,113 @@ function updateOrbit(dt) {
 // ----- Minimap -----
 function drawMinimap(t) {
   const { W, H } = maze;
-  const size = 168;
-  const s = Math.floor(Math.min(size / W, size / H));
+  const size = 224;
+  const s = Math.max(1, Math.floor(Math.min(size / W, size / H)));
   const dw = W * s, dh = H * s;
   mctx.clearRect(0, 0, minimapCanvas.width, minimapCanvas.height);
-  mctx.fillStyle = 'rgba(10,12,20,0.72)';
+  mctx.fillStyle = 'rgba(11,14,22,0.8)';
   mctx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
   const ox = (minimapCanvas.width - dw) / 2, oy = (minimapCanvas.height - dh) / 2;
-  const wallCol = 'rgba(90,96,112,0.9)';
-  const floorCol = 'rgba(40,46,60,0.55)';
+  const wallCol = 'rgba(98,106,126,0.95)';
+  const floorCol = 'rgba(30,36,52,0.62)';
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
-    if (maze.grid[z * W + x] === 1) mctx.fillStyle = wallCol;
-    else mctx.fillStyle = floorCol;
+    mctx.fillStyle = maze.grid[z * W + x] === 1 ? wallCol : floorCol;
     mctx.fillRect(ox + x * s, oy + z * s, s, s);
   }
   const px = (wx) => ox + (wx + OX - 0.5) * s;   // world -> minimap x
   const pz = (wz) => oy + (wz + OZ - 0.5) * s;   // world -> minimap y
+
   // coins
   mctx.fillStyle = '#ffd24a';
   for (const c of coins) {
     if (c.userData.collected) continue;
-    mctx.fillRect(px(c.userData.x) - s / 2, pz(c.userData.z) - s / 2, s, s);
+    mctx.beginPath();
+    mctx.arc(px(c.userData.x), pz(c.userData.z), Math.max(1.6, s * 0.55), 0, 7);
+    mctx.fill();
   }
   // exit
   const [ex, ez] = cellCenterWorld(...roomCell(maze.R - 1, maze.C - 1));
   const pulse = 0.5 + 0.5 * Math.sin(t * 5);
-  mctx.fillStyle = portalUnlocked ? theme.accent : 'rgba(150,150,170,0.8)';
+  mctx.fillStyle = portalUnlocked ? theme.accent : 'rgba(150,150,170,0.85)';
   mctx.beginPath();
-  mctx.arc(px(ex), pz(ez), s * (1.4 + pulse), 0, 7);
+  mctx.arc(px(ex), pz(ez), s * (1.5 + pulse), 0, 7);
   mctx.fill();
   // NPCs
-  mctx.fillStyle = '#8fd8ff';
+  mctx.fillStyle = '#7fd4ff';
   for (const npc of npcs) {
     mctx.beginPath();
-    mctx.arc(px(npc.group.position.x), pz(npc.group.position.z), s * 0.8, 0, 7);
+    mctx.arc(px(npc.group.position.x), pz(npc.group.position.z), s * 0.7, 0, 7);
     mctx.fill();
   }
-  // player
+
+  // player: view cone + direction arrow
+  const cx = px(player.x), cy = pz(player.z);
+  const ang = Math.atan2(-Math.cos(player.yaw), -Math.sin(player.yaw)); // forward on minimap
+  mctx.save();
+  mctx.translate(cx, cy);
+  mctx.rotate(ang);
+  mctx.beginPath();
+  mctx.moveTo(0, 0);
+  mctx.arc(0, 0, s * 4, -0.62, 0.62);
+  mctx.closePath();
+  mctx.fillStyle = 'rgba(255,255,255,0.10)';
+  mctx.fill();
   mctx.fillStyle = '#ffffff';
   mctx.beginPath();
-  mctx.arc(px(player.x), pz(player.z), Math.max(2.5, s * 1.1), 0, 7);
+  mctx.moveTo(s * 1.35, 0);
+  mctx.lineTo(-s * 0.85, -s * 0.7);
+  mctx.lineTo(-s * 0.85, s * 0.7);
+  mctx.closePath();
   mctx.fill();
+  mctx.restore();
+}
+
+// ----- Compass (nearest coin / exit direction) -----
+const compassEl = () => document.getElementById('compass');
+const compassArrowEl = () => document.getElementById('compass-arrow');
+const compassLabelEl = () => document.getElementById('compass-label');
+
+function updateCompass() {
+  const c = compassEl(), a = compassArrowEl(), l = compassLabelEl();
+  if (!c) return;
+  let tx, tz, color, label;
+  if (portalUnlocked) {
+    tx = portal.position.x; tz = portal.position.z; color = theme.accent; label = '★ выход';
+  } else {
+    let best = null, bd = Infinity;
+    for (const cc of coins) {
+      if (cc.userData.collected) continue;
+      const d = (cc.userData.x - player.x) ** 2 + (cc.userData.z - player.z) ** 2;
+      if (d < bd) { bd = d; best = cc; }
+    }
+    if (!best) { c.style.opacity = '0'; return; }
+    tx = best.userData.x; tz = best.userData.z; color = '#ffd24a';
+    label = 'осталось ' + (state.coinsTotal - state.coinsCollected);
+  }
+  const dx = tx - player.x, dz = tz - player.z;
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+  const rightDot = dx * rx + dz * rz;
+  const fwdDot = dx * fx + dz * fz;
+  const ang = Math.atan2(rightDot, fwdDot);
+  c.style.opacity = '1';
+  a.style.transform = 'rotate(' + ang + 'rad)';
+  a.style.borderTopColor = color;
+  l.textContent = Math.round(Math.sqrt(dx * dx + dz * dz)) + ' м · ' + label;
+}
+
+// ----- Level toast -----
+let toastTimer = null;
+function showToast(text) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = text;
+  t.classList.remove('hidden');
+  t.style.animation = 'none';
+  void t.offsetWidth; // restart animation
+  t.style.animation = '';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), 2400);
 }
 
 // ----- HUD -----
@@ -406,6 +482,8 @@ function fmt(t) {
 function updateHUD() {
   document.getElementById('coins').textContent = state.coinsCollected + ' / ' + state.coinsTotal;
   document.getElementById('level').textContent = 'Уровень ' + (state.level + 1) + ' — ' + theme.name;
+  const bar = document.getElementById('coin-bar');
+  if (bar) bar.style.width = (state.coinsTotal ? (state.coinsCollected / state.coinsTotal) * 100 : 0) + '%';
   if (state.coinsCollected >= state.coinsTotal) {
     const el = document.getElementById('hint');
     el.textContent = '★ Выход открыт! Найди портал! ★';
@@ -632,6 +710,7 @@ function animate() {
   // timer text
   if (state.mode === 'playing') {
     document.getElementById('time').textContent = fmt(state.levelTime);
+    updateCompass();
   }
 
   drawMinimap(t);
@@ -641,6 +720,7 @@ function animate() {
 // ----- Boot -----
 const startLevel = parseInt(new URLSearchParams(location.search).get('level') || '0', 10) || 0;
 loadLevel(Math.min(startLevel, LEVELS.length - 1));
+firstLoad = false;
 if (location.search.includes('play')) enterPlay();
 else setMode('menu');
 document.body.setAttribute('data-ready', '1');
